@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TikTok Trend Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: rgba(255,255,255,0.08);
+    --accent: #ff2d55;
+    --accent2: #00f5d4;
+    --text: #f0f0f0;
+    --muted: #666;
+    --tag-bg: rgba(255,45,85,0.12);
+    --tag-text: #ff6b87;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; }
+
+  /* Header */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 2.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top:0; z-index:100; background:rgba(10,10,10,0.92);
+    backdrop-filter: blur(12px);
+  }
+  .logo { font-family:'Syne',sans-serif; font-weight:800; font-size:1.1rem; letter-spacing:-0.02em; }
+  .logo span { color:var(--accent); }
+  .status-bar { display:flex; align-items:center; gap:1.5rem; font-size:0.75rem; color:var(--muted); font-family:'DM Mono',monospace; }
+  .status-dot { width:6px; height:6px; border-radius:50%; background:var(--accent2); display:inline-block; margin-right:6px; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  #refresh-btn {
+    background:transparent; border:1px solid var(--border); color:var(--text);
+    padding:0.4rem 1rem; font-family:'DM Mono',monospace; font-size:0.7rem;
+    cursor:pointer; border-radius:4px; transition:all 0.2s; letter-spacing:0.05em;
+  }
+  #refresh-btn:hover { border-color:var(--accent); color:var(--accent); }
+  #refresh-btn.loading { opacity:0.5; pointer-events:none; }
+
+  /* Layout */
+  .layout { display:grid; grid-template-columns:1fr 380px; min-height:calc(100vh - 65px); }
+  .main { padding:2rem 2.5rem; border-right:1px solid var(--border); }
+  .sidebar { padding:2rem; overflow-y:auto; }
+
+  /* Section headings */
+  .section-label {
+    font-family:'DM Mono',monospace; font-size:0.65rem; letter-spacing:0.15em;
+    color:var(--muted); text-transform:uppercase; margin-bottom:1.25rem;
+    display:flex; align-items:center; gap:0.75rem;
+  }
+  .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  /* Trending Videos */
+  .video-grid { display:flex; flex-direction:column; gap:0.5rem; margin-bottom:3rem; }
+  .video-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:8px; padding:1rem 1.25rem;
+    display:grid; grid-template-columns:1fr auto;
+    gap:0.75rem; transition:border-color 0.2s; cursor:pointer;
+    text-decoration:none; color:inherit;
+  }
+  .video-card:hover { border-color:rgba(255,255,255,0.2); }
+  .video-card:hover .vc-title { color:var(--accent2); }
+  .vc-title { font-size:0.875rem; font-weight:500; margin-bottom:0.3rem; transition:color 0.2s; line-height:1.4; }
+  .vc-author { font-size:0.75rem; color:var(--muted); font-family:'DM Mono',monospace; }
+  .vc-stats { display:flex; flex-direction:column; align-items:flex-end; gap:0.25rem; flex-shrink:0; }
+  .vc-stat { font-family:'DM Mono',monospace; font-size:0.7rem; color:var(--muted); }
+  .vc-stat strong { color:var(--text); font-weight:500; }
+  .vc-hashtags { display:flex; flex-wrap:wrap; gap:0.3rem; margin-top:0.4rem; }
+  .tag {
+    background:var(--tag-bg); color:var(--tag-text);
+    font-size:0.65rem; padding:0.15rem 0.5rem; border-radius:3px;
+    font-family:'DM Mono',monospace;
+  }
+
+  /* Analysis */
+  .analysis-block { margin-bottom:3rem; }
+  .summary-text {
+    font-size:0.9rem; line-height:1.75; color:rgba(240,240,240,0.8);
+    border-left:2px solid var(--accent); padding-left:1rem; margin-bottom:1.5rem;
+  }
+  .themes-grid { display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1.5rem; }
+  .theme-pill {
+    background:rgba(0,245,212,0.1); color:var(--accent2);
+    font-size:0.75rem; padding:0.3rem 0.75rem; border-radius:20px;
+    border:1px solid rgba(0,245,212,0.2);
+  }
+
+  /* Ideas */
+  .ideas-list { display:flex; flex-direction:column; gap:0.75rem; }
+  .idea-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:1.25rem;
+  }
+  .idea-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:0.75rem; }
+  .idea-title { font-family:'Syne',sans-serif; font-size:0.9rem; font-weight:700; }
+  .idea-hook {
+    font-style:italic; font-size:0.8rem; color:var(--accent2);
+    background:rgba(0,245,212,0.06); padding:0.5rem 0.75rem; border-radius:4px;
+    margin-bottom:0.6rem; line-height:1.5;
+  }
+  .idea-why { font-size:0.78rem; color:var(--muted); line-height:1.6; margin-bottom:0.75rem; }
+  .use-idea-btn {
+    background:transparent; border:1px solid var(--accent); color:var(--accent);
+    padding:0.35rem 0.85rem; font-size:0.72rem; font-family:'DM Mono',monospace;
+    cursor:pointer; border-radius:4px; transition:all 0.2s; letter-spacing:0.04em;
+  }
+  .use-idea-btn:hover { background:var(--accent); color:#fff; }
+
+  /* Draft Caption */
+  .draft-caption-block {
+    background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:1.25rem;
+    margin-bottom:3rem;
+  }
+  .caption-text {
+    font-size:0.85rem; line-height:1.7; color:rgba(240,240,240,0.85);
+    font-family:'DM Mono',monospace; white-space:pre-wrap; word-break:break-word;
+    margin-bottom:1rem;
+  }
+  .copy-btn {
+    background:transparent; border:1px solid var(--border); color:var(--muted);
+    padding:0.35rem 0.85rem; font-size:0.7rem; font-family:'DM Mono',monospace;
+    cursor:pointer; border-radius:4px; transition:all 0.2s;
+  }
+  .copy-btn:hover { border-color:var(--accent2); color:var(--accent2); }
+
+  /* Sidebar — Drafts */
+  .new-draft-btn {
+    width:100%; background:var(--accent); color:#fff; border:none;
+    padding:0.75rem; font-family:'Syne',sans-serif; font-weight:700; font-size:0.85rem;
+    cursor:pointer; border-radius:6px; margin-bottom:1.5rem; letter-spacing:0.02em;
+    transition:opacity 0.2s;
+  }
+  .new-draft-btn:hover { opacity:0.88; }
+  .drafts-list { display:flex; flex-direction:column; gap:0.6rem; }
+  .draft-item {
+    background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:1rem;
+  }
+  .draft-item-title { font-size:0.8rem; font-weight:500; margin-bottom:0.3rem; }
+  .draft-item-caption { font-size:0.72rem; color:var(--muted); line-height:1.5; margin-bottom:0.6rem; white-space:pre-wrap; word-break:break-word; }
+  .draft-item-footer { display:flex; align-items:center; justify-content:space-between; }
+  .draft-status {
+    font-size:0.65rem; font-family:'DM Mono',monospace; padding:0.15rem 0.5rem;
+    border-radius:3px; text-transform:uppercase; letter-spacing:0.05em;
+  }
+  .draft-status.draft { background:rgba(255,255,255,0.06); color:var(--muted); }
+  .draft-status.posted { background:rgba(0,245,212,0.12); color:var(--accent2); }
+  .draft-actions { display:flex; gap:0.4rem; }
+  .draft-action-btn {
+    background:transparent; border:1px solid var(--border); color:var(--muted);
+    padding:0.2rem 0.5rem; font-size:0.65rem; font-family:'DM Mono',monospace;
+    cursor:pointer; border-radius:3px; transition:all 0.2s;
+  }
+  .draft-action-btn:hover { color:var(--text); border-color:rgba(255,255,255,0.2); }
+  .draft-action-btn.delete:hover { color:var(--accent); border-color:var(--accent); }
+  .empty-state { text-align:center; color:var(--muted); font-size:0.8rem; padding:2rem 0; }
+
+  /* Modal */
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,0.75);
+    display:flex; align-items:center; justify-content:center;
+    z-index:999; opacity:0; pointer-events:none; transition:opacity 0.2s;
+  }
+  .modal-overlay.open { opacity:1; pointer-events:auto; }
+  .modal {
+    background:var(--surface); border:1px solid rgba(255,255,255,0.12);
+    border-radius:12px; padding:2rem; width:480px; max-width:90vw;
+    transform:translateY(8px); transition:transform 0.2s;
+  }
+  .modal-overlay.open .modal { transform:translateY(0); }
+  .modal h3 { font-family:'Syne',sans-serif; font-size:1rem; margin-bottom:1.25rem; }
+  .modal label { font-size:0.72rem; color:var(--muted); font-family:'DM Mono',monospace; letter-spacing:0.08em; display:block; margin-bottom:0.35rem; }
+  .modal input, .modal textarea {
+    width:100%; background:var(--surface2); border:1px solid var(--border);
+    color:var(--text); padding:0.6rem 0.75rem; border-radius:5px;
+    font-family:'DM Sans',sans-serif; font-size:0.85rem; margin-bottom:1rem;
+    outline:none; transition:border-color 0.2s; resize:vertical;
+  }
+  .modal input:focus, .modal textarea:focus { border-color:rgba(255,255,255,0.25); }
+  .modal-footer { display:flex; gap:0.75rem; justify-content:flex-end; }
+  .btn-primary {
+    background:var(--accent); color:#fff; border:none; padding:0.55rem 1.25rem;
+    font-family:'DM Mono',monospace; font-size:0.75rem; cursor:pointer;
+    border-radius:5px; transition:opacity 0.2s;
+  }
+  .btn-primary:hover { opacity:0.88; }
+  .btn-cancel {
+    background:transparent; border:1px solid var(--border); color:var(--muted);
+    padding:0.55rem 1.25rem; font-family:'DM Mono',monospace; font-size:0.75rem;
+    cursor:pointer; border-radius:5px;
+  }
+  .btn-cancel:hover { color:var(--text); }
+
+  /* Toast */
+  .toast {
+    position:fixed; bottom:2rem; right:2rem; background:var(--surface);
+    border:1px solid var(--accent2); color:var(--accent2);
+    padding:0.6rem 1.25rem; border-radius:6px; font-size:0.78rem;
+    font-family:'DM Mono',monospace; opacity:0; transform:translateY(8px);
+    transition:all 0.25s; z-index:9999; pointer-events:none;
+  }
+  .toast.show { opacity:1; transform:translateY(0); }
+
+  /* Responsive */
+  @media (max-width: 800px) {
+    .layout { grid-template-columns:1fr; }
+    .main { border-right:none; border-bottom:1px solid var(--border); }
+    header { padding:1rem 1.25rem; }
+    .main { padding:1.5rem 1.25rem; }
+    .sidebar { padding:1.5rem 1.25rem; }
+  }
+
+  /* No data */
+  .no-data { color:var(--muted); font-size:0.85rem; padding:1rem 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">TIKTOK<span>.</span>AGENT</div>
+  <div class="status-bar">
+    {% if last_scraped %}
+      <span><span class="status-dot"></span>Last run: {{ last_scraped[:16].replace('T',' ') }} UTC</span>
+    {% endif %}
+    <span>{{ video_count }} videos stored</span>
+    <button id="refresh-btn" onclick="triggerRefresh()">↺ REFRESH</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- MAIN COLUMN -->
+  <main class="main">
+
+    <!-- Trending Videos -->
+    <div class="section-label">Trending now</div>
+    <div class="video-grid">
+      {% if videos %}
+        {% for v in videos %}
+        <a class="video-card" href="{{ v.url }}" target="_blank" rel="noopener">
+          <div>
+            <div class="vc-title">{{ v.title[:120] }}</div>
+            <div class="vc-author">{{ v.author }}</div>
+            {% if v.hashtags %}
+            <div class="vc-hashtags">
+              {% for tag in v.hashtags[:4] %}<span class="tag">{{ tag }}</span>{% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          <div class="vc-stats">
+            <div class="vc-stat"><strong>{{ v.views }}</strong> views</div>
+            <div class="vc-stat"><strong>{{ v.likes }}</strong> likes</div>
+          </div>
+        </a>
+        {% endfor %}
+      {% else %}
+        <p class="no-data">No trending data yet. Click ↺ REFRESH to scrape TikTok.</p>
+      {% endif %}
+    </div>
+
+    <!-- AI Analysis -->
+    {% if analysis %}
+    <div class="analysis-block">
+      <div class="section-label">AI trend analysis</div>
+      <p class="summary-text">{{ analysis.summary }}</p>
+
+      <div class="section-label">Top themes</div>
+      <div class="themes-grid">
+        {% for theme in analysis.top_themes %}<span class="theme-pill">{{ theme }}</span>{% endfor %}
+      </div>
+
+      <div class="section-label">Top hashtags</div>
+      <div class="themes-grid" style="margin-bottom:2rem;">
+        {% for tag in analysis.top_hashtags %}<span class="tag" style="font-size:0.78rem;padding:0.3rem 0.6rem;">{{ tag }}</span>{% endfor %}
+      </div>
+
+      <div class="section-label">Content ideas</div>
+      <div class="ideas-list">
+        {% for idea in analysis.content_ideas %}
+        <div class="idea-card">
+          <div class="idea-header">
+            <div class="idea-title">{{ idea.title }}</div>
+            <button class="use-idea-btn" onclick="prefillDraft({{ idea | tojson }})">Use this →</button>
+          </div>
+          <div class="idea-hook">"{{ idea.hook }}"</div>
+          <div class="idea-why">{{ idea.why_itll_work }}</div>
+          <div class="vc-hashtags">{% for tag in idea.hashtags %}<span class="tag">{{ tag }}</span>{% endfor %}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if analysis.draft_caption %}
+    <div class="section-label">Ready-to-post caption</div>
+    <div class="draft-caption-block">
+      <div class="caption-text">{{ analysis.draft_caption }}</div>
+      <button class="copy-btn" onclick="copyCaption('{{ analysis.draft_caption | replace("'", "\\'") | replace('\n', '\\n') }}')">COPY CAPTION</button>
+    </div>
+    {% endif %}
+    {% endif %}
+
+  </main>
+
+  <!-- SIDEBAR: Drafts -->
+  <aside class="sidebar">
+    <div class="section-label">Content drafts</div>
+    <button class="new-draft-btn" onclick="openModal()">+ New Draft</button>
+    <div class="drafts-list" id="drafts-list">
+      {% if drafts %}
+        {% for d in drafts %}
+        <div class="draft-item" id="draft-{{ d.id }}">
+          <div class="draft-item-title">{{ d.title }}</div>
+          <div class="draft-item-caption">{{ d.caption[:200] }}{% if d.caption|length > 200 %}…{% endif %}</div>
+          <div class="draft-item-footer">
+            <span class="draft-status {{ d.status }}">{{ d.status }}</span>
+            <div class="draft-actions">
+              {% if d.status == 'draft' %}
+              <button class="draft-action-btn" onclick="markPosted({{ d.id }})">Mark posted</button>
+              {% endif %}
+              <button class="draft-action-btn" onclick="copyCaption('{{ d.caption | replace("'", "\\'") | replace('\n', '\\n') }}')">Copy</button>
+              <button class="draft-action-btn delete" onclick="deleteDraft({{ d.id }})">Del</button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" id="empty-state">No drafts yet.<br>Use an idea above or create one.</div>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+
+<!-- New Draft Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>New Content Draft</h3>
+    <label>TITLE</label>
+    <input type="text" id="draft-title" placeholder="e.g. Morning routine hack">
+    <label>HOOK (opening line)</label>
+    <input type="text" id="draft-hook" placeholder="First 2 seconds of your video...">
+    <label>CAPTION + HASHTAGS</label>
+    <textarea id="draft-caption" rows="5" placeholder="Your full caption with hashtags..."></textarea>
+    <label>SCHEDULE (optional)</label>
+    <input type="datetime-local" id="draft-schedule">
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveDraft()">Save Draft</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  function copyCaption(text) {
+    navigator.clipboard.writeText(text.replace(/\\n/g, '\n')).then(() => showToast('Copied to clipboard'));
+  }
+
+  function openModal(prefill) {
+    if (prefill) {
+      document.getElementById('draft-title').value = prefill.title || '';
+      document.getElementById('draft-hook').value = prefill.hook || '';
+      document.getElementById('draft-caption').value = (prefill.description || '') + '\n\n' + (prefill.hashtags || []).join(' ');
+    } else {
+      document.getElementById('draft-title').value = '';
+      document.getElementById('draft-hook').value = '';
+      document.getElementById('draft-caption').value = '';
+      document.getElementById('draft-schedule').value = '';
+    }
+    document.getElementById('modal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('modal').classList.remove('open');
+  }
+
+  function prefillDraft(idea) { openModal(idea); }
+
+  async function saveDraft() {
+    const payload = {
+      title: document.getElementById('draft-title').value,
+      hook: document.getElementById('draft-hook').value,
+      caption: document.getElementById('draft-caption').value,
+      scheduled_for: document.getElementById('draft-schedule').value,
+      hashtags: (document.getElementById('draft-caption').value.match(/#\w+/g) || [])
+    };
+    const res = await fetch('/api/drafts', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      closeModal();
+      showToast('Draft saved!');
+      addDraftToDOM(data.draft);
+      document.getElementById('empty-state')?.remove();
+    }
+  }
+
+  function addDraftToDOM(d) {
+    const list = document.getElementById('drafts-list');
+    const el = document.createElement('div');
+    el.className = 'draft-item';
+    el.id = `draft-${d.id}`;
+    el.innerHTML = `
+      <div class="draft-item-title">${d.title}</div>
+      <div class="draft-item-caption">${d.caption.slice(0,200)}${d.caption.length>200?'…':''}</div>
+      <div class="draft-item-footer">
+        <span class="draft-status draft">draft</span>
+        <div class="draft-actions">
+          <button class="draft-action-btn" onclick="markPosted(${d.id})">Mark posted</button>
+          <button class="draft-action-btn" onclick="copyCaption('${d.caption.replace(/'/g,"\\'").replace(/\n/g,'\\n')}')">Copy</button>
+          <button class="draft-action-btn delete" onclick="deleteDraft(${d.id})">Del</button>
+        </div>
+      </div>`;
+    list.prepend(el);
+  }
+
+  async function deleteDraft(id) {
+    await fetch(`/api/drafts/${id}`, { method:'DELETE' });
+    document.getElementById(`draft-${id}`)?.remove();
+    showToast('Draft deleted');
+  }
+
+  async function markPosted(id) {
+    await fetch(`/api/drafts/${id}/status`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status:'posted'}) });
+    const el = document.getElementById(`draft-${id}`);
+    if (el) {
+      el.querySelector('.draft-status').className = 'draft-status posted';
+      el.querySelector('.draft-status').textContent = 'posted';
+      el.querySelector('.draft-action-btn')?.remove();
+    }
+    showToast('Marked as posted');
+  }
+
+  async function triggerRefresh() {
+    const btn = document.getElementById('refresh-btn');
+    btn.textContent = '↻ RUNNING...';
+    btn.classList.add('loading');
+    try {
+      const res = await fetch('/api/refresh', { method:'POST' });
+      const data = await res.json();
+      if (data.status === 'ok') {
+        showToast('Refresh complete — reloading...');
+        setTimeout(() => location.reload(), 1200);
+      } else {
+        showToast('Error: ' + data.message);
+        btn.textContent = '↺ REFRESH';
+        btn.classList.remove('loading');
+      }
+    } catch(e) {
+      showToast('Network error');
+      btn.textContent = '↺ REFRESH';
+      btn.classList.remove('loading');
+    }
+  }
+
+  document.getElementById('modal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+</script>
+</body>
+</html>
